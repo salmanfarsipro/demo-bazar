@@ -1,5 +1,5 @@
 // Apps Script-এর Web app লিঙ্ক (শেষে /exec) নিচে বসান
-const API_URL = "PASTE_YOUR_EXEC_URL_HERE";
+const API_URL = "https://script.google.com/macros/s/AKfycbzQwBFljFYlR7hzOq5S1GmRAac6sE__PjlyskecyyppwxkAdt30PbQYJSCHcHWZqV53ag/exec";
 
 async function api(body) {
   if (!API_URL.startsWith("https://")) throw new Error("config.js ফাইলে API লিঙ্ক বসানো হয়নি");
