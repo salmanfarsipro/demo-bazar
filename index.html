@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#b3261e">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<title>ডেমো</title></head><body>
+<header><img src="icon-192.png" alt=""><b>ডেমো</b></header>
+<main>
+<div id="list">প্রোডাক্ট লোড হচ্ছে…</div>
+<form id="form">
+<h2>অর্ডার করুন (ক্যাশ অন ডেলিভারি)</h2>
+<p id="total"></p>
+<input name="name" placeholder="আপনার নাম" required maxlength="60">
+<input name="phone" placeholder="মোবাইল (01XXXXXXXXX)" required inputmode="numeric" pattern="01[3-9][0-9]{8}">
+<textarea name="address" placeholder="পূর্ণ ঠিকানা" required maxlength="250"></textarea>
+<select name="area"><option value="in">ঢাকার ভেতরে (৳60)</option><option value="out">ঢাকার বাইরে (৳120)</option></select>
+<button>অর্ডার পাঠান</button>
+<p id="msg" role="status"></p>
+</form>
+</main>
+<script src="config.js"></script>
+<script>
+let products = [], cart = {};
+try { cart = JSON.parse(localStorage.getItem("cart")) || {}; } catch (e) {}
+const form = document.getElementById("form"), msg = document.getElementById("msg");
+
+function save() { try { localStorage.setItem("cart", JSON.stringify(cart)); } catch (e) {} }
+function total() {
+  const sum = products.reduce((s, p) => s + p.price * (cart[p.id] || 0), 0);
+  const fee = sum ? (form.area.value === "in" ? 60 : 120) : 0;
+  document.getElementById("total").textContent = `পণ্য ৳${sum} + ডেলিভারি ৳${fee} = মোট ৳${sum + fee}`;
+}
+function render() {
+  const list = document.getElementById("list");
+  list.replaceChildren();
+  if (!products.length) list.textContent = "এখনো কোনো প্রোডাক্ট নেই";
+  for (const p of products) {
+    cart[p.id] = Math.min(cart[p.id] || 0, p.stock, 50);
+    const row = el("div", undefined, "row");
+    const pic = el(p.image ? "img" : "span", p.image ? undefined : "🛍️", "pic");
+    if (p.image) { pic.src = "images/" + p.image; pic.alt = p.name; }
+    const info = el("div");
+    info.append(el("b", p.name), el("div", `৳${p.price} / ${p.unit}`), el("small", p.stock ? `স্টক ${p.stock}` : "স্টক শেষ"));
+    const minus = el("button", "−", "alt"), plus = el("button", cart[p.id] ? "+" : "কার্টে নিন");
+    const qty = el("b", cart[p.id] || "");
+    minus.hidden = !cart[p.id];
+    plus.disabled = !p.stock;
+    minus.onclick = () => { cart[p.id]--; save(); render(); };
+    plus.onclick = () => { cart[p.id] = Math.min(cart[p.id] + 1, p.stock, 50); save(); render(); };
+    row.append(pic, info, minus, qty, plus);
+    list.append(row);
+  }
+  total();
+}
+async function load() {
+  try { products = (await api({ action: "products" })).products; render(); }
+  catch (e) { document.getElementById("list").textContent = "লোড হয়নি: " + e.message; }
+}
+form.area.onchange = total;
+form.onsubmit = async (ev) => {
+  ev.preventDefault();
+  const items = Object.entries(cart).filter(([, q]) => q > 0).map(([id, qty]) => ({ id, qty }));
+  if (!items.length) { msg.textContent = "আগে কার্টে প্রোডাক্ট নিন"; return; }
+  const btn = form.querySelector("button");
+  btn.disabled = true; msg.textContent = "পাঠানো হচ্ছে…";
+  try {
+    const data = await api({ action: "order", items, ...Object.fromEntries(new FormData(form)) });
+    cart = {}; save(); form.reset();
+    msg.textContent = `✅ অর্ডার ${data.orderId} জমা হয়েছে। মোট ৳${data.total}`;
+    await load();
+  } catch (e) { msg.textContent = "❌ " + e.message; }
+  btn.disabled = false;
+};
+load();
+</script></body></html>

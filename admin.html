@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#b3261e">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<meta name="robots" content="noindex"><title>ডেমো অ্যাডমিন</title></head><body>
+<header><img src="icon-192.png" alt=""><b>ডেমো অ্যাডমিন</b></header>
+<main>
+<form id="login"><input id="token" type="password" placeholder="অ্যাডমিন টোকেন" autocomplete="off" required><button>ঢুকুন</button></form>
+<p id="msg" role="status"></p>
+<section id="panel" hidden>
+<h2>প্রোডাক্ট যোগ / এডিট</h2>
+<form id="pform">
+<input name="id" type="hidden">
+<input name="name" placeholder="নাম" required maxlength="80">
+<input name="price" type="number" min="1" placeholder="দাম" required>
+<input name="unit" placeholder="একক (যেমন ৫০০ গ্রাম)" required maxlength="30">
+<input name="stock" type="number" min="0" step="1" placeholder="স্টক" required>
+<input name="image" placeholder="ছবির ফাইল নাম (না থাকলে খালি)">
+<button>সেভ করুন</button> <button type="reset" class="alt">খালি করুন</button>
+</form>
+<h2>প্রোডাক্ট</h2><div id="plist"></div>
+<h2>অর্ডার</h2><div id="olist"></div>
+</section>
+</main>
+<script src="config.js"></script>
+<script>
+let token = "";  // শুধু মেমরিতে থাকে, তাই প্রতিবার দিতে হবে
+const $ = (id) => document.getElementById(id), pform = $("pform");
+
+async function run(body, done) {
+  $("msg").textContent = "অপেক্ষা করুন…";
+  try {
+    if (body) await api({ ...body, token });
+    const data = await api({ action: "list", token });
+    $("login").hidden = true; $("panel").hidden = false;
+    render(data); $("msg").textContent = done || "";
+    return true;
+  } catch (e) { $("msg").textContent = "❌ " + e.message; return false; }
+}
+function render({ products, orders }) {
+  $("plist").replaceChildren(...products.map((p) => {
+    const row = el("div", undefined, "row");
+    const edit = el("button", "এডিট", "alt"), del = el("button", "মুছুন");
+    edit.onclick = () => { for (const k in p) pform.elements[k].value = p[k]; pform.scrollIntoView(); };
+    del.onclick = () => {
+      if (del.dataset.sure) return run({ action: "delete", id: p.id }, "মুছে ফেলা হয়েছে");
+      del.dataset.sure = "1"; del.textContent = "নিশ্চিত?";
+    };
+    row.append(el("div", `${p.name}: ৳${p.price}, স্টক ${p.stock}`), edit, del);
+    return row;
+  }));
+  $("olist").replaceChildren(...orders.map((o) => {
+    const row = el("div", undefined, "row"), info = el("div"), sel = el("select");
+    info.append(el("b", `${o.id}: ৳${o.total}`), el("div", `${o.name}, ${o.phone}`), el("div", o.address), el("small", o.items));
+    for (const s of ["নতুন", "কনফার্ম", "ডেলিভারি", "বাতিল"]) sel.append(el("option", s));
+    sel.value = o.status; sel.style.width = "auto";
+    sel.onchange = () => run({ action: "status", id: o.id, status: sel.value }, "আপডেট হয়েছে");
+    row.append(info, sel);
+    return row;
+  }));
+}
+$("login").onsubmit = (e) => { e.preventDefault(); token = $("token").value.trim(); run(); };
+pform.onreset = () => { pform.elements.id.value = ""; };
+pform.onsubmit = async (e) => {
+  e.preventDefault();
+  if (await run({ action: "save", product: Object.fromEntries(new FormData(pform)) }, "সেভ হয়েছে")) pform.reset();
+};
+</script></body></html>
