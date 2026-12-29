@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>পাইথন সংযোগ পরীক্ষা</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f3d3e;color:#10292a;font-family:"Hind Siliguri","Noto Sans Bengali",sans-serif;line-height:1.7;padding:24px 16px}
+main{max-width:480px;margin:auto}
+h1{color:#fff;font-size:1.8rem;margin:0 0 12px}
+#status{display:inline-block;background:#ffd166;border-radius:20px;padding:4px 16px;margin:0 0 20px}
+#status.ok{background:#8ee6a8}
+#status.bad{background:#ffb4a8}
+section{background:#f4fbf9;border-radius:14px;padding:18px;margin-bottom:14px}
+h2{font-size:1.1rem;margin:0 0 10px}
+input,button{font:inherit;width:100%;padding:10px 12px;border-radius:8px;border:1px solid #9bbcb8;margin-bottom:8px}
+button{background:#146c63;color:#fff;border:0;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid #ffd166}
+output{display:block;min-height:1.7em;font-weight:600;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>পাইথন সংযোগ পরীক্ষা</h1>
+<p id="status" role="status">পাইথন লোড হচ্ছে…</p>
+
+<section>
+<h2>আপনার নাম</h2>
+<input id="name" maxlength="40" aria-label="নাম">
+<button id="helloBtn" disabled>পাইথন থেকে বার্তা আনুন</button>
+<output id="helloOut"></output>
+</section>
+
+<section>
+<h2>দুটি সংখ্যা যোগ</h2>
+<input id="a" type="number" step="any" aria-label="প্রথম সংখ্যা">
+<input id="b" type="number" step="any" aria-label="দ্বিতীয় সংখ্যা">
+<button id="addBtn" disabled>যোগ করুন</button>
+<output id="addOut"></output>
+</section>
+
+<section>
+<h2>পাইথনের তথ্য</h2>
+<button id="infoBtn" disabled>তথ্য দেখুন</button>
+<output id="infoOut"></output>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+async function start() {
+  try {
+    const py = await loadPyodide();
+    const res = await fetch("app.py", {cache: "no-store"});
+    if (!res.ok) throw new Error("app.py পাওয়া যায়নি");
+    py.runPython(await res.text());
+
+    const hello = py.globals.get("hello");
+    const add = py.globals.get("add");
+    const info = py.globals.get("info");
+
+    $("helloBtn").onclick = () => $("helloOut").textContent = hello($("name").value);
+    $("addBtn").onclick = () => $("addOut").textContent = add($("a").value, $("b").value);
+    $("infoBtn").onclick = () => $("infoOut").textContent = info();
+
+    document.querySelectorAll("button").forEach(b => b.disabled = false);
+    $("status").textContent = "পাইথন সংযুক্ত হয়েছে";
+    $("status").className = "ok";
+  } catch (e) {
+    console.error(e);
+    $("status").textContent = "সংযোগ হয়নি। ইন্টারনেট ও app.py ফাইল দেখে রিফ্রেশ করুন।";
+    $("status").className = "bad";
+  }
+}
+start();
+</script>
+</body>
+</html>
